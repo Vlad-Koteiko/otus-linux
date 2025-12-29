@@ -2,6 +2,8 @@
  
 cat /sys/module/parametrs/parameters/my_str
 
+echo -e
+
 echo 0 > /sys/module/parametrs/parameters/idx
 echo 72 > /sys/module/parametrs/parameters/ch_val
  

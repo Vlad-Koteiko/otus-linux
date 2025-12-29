@@ -44,9 +44,14 @@ static int ch_val_set(const char *buf, const struct kernel_param *kp) {
   if (ret)
     return ret;
 
-  strint_val[idx_val] = (char)ch_val;
+  if ((ch_val >= 32) && (ch_val <= 126)) {
+    strint_val[idx_val] = (char)ch_val;
+    pr_info("ch_val value %c\n", ch_val);
+  } else {
+    pr_err("ch_val invalid symbol %c\n", ch_val);
+    return -1;
+  }
 
-  pr_info("ch_val value %c\n", ch_val);
   return 0;
 }
 
@@ -64,27 +69,12 @@ MODULE_PARM_DESC(ch_val, "symbol");
 
 //------------------------------my_str-----------------------------------------
 
-static int string_val_set(const char *buf, const struct kernel_param *kp) {
-  /* size_t len = strlen(buf); */
-  /**/
-  /* if(len >= MAX_SIZE_BUFER){ */
-  /*   pr_err("string input too long\n"); */
-  return -EINVAL;
-  /* } */
-
-  /* strncpy(strint_val,buf,len + 1); */
-  /* strint_val[len + 1] = '\0'; */
-
-  /* pr_info("string value %s\n", strint_val); */
-  /* return 0; */
-}
-
 static int string_val_get(char *buf, const struct kernel_param *kp) {
   return sprintf(buf, "%s", strint_val);
 }
 
 static const struct kernel_param_ops string_val_params = {
-    .set = string_val_set,
+    .set = NULL,
     .get = string_val_get,
 };
 
