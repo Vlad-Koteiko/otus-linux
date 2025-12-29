@@ -1,44 +1,25 @@
 #!/bin/bash
- 
-cat /sys/module/parametrs/parameters/my_str
 
-echo 0 > /sys/module/parametrs/parameters/idx
-echo 72 > /sys/module/parametrs/parameters/ch_val
- 
-echo 1 > /sys/module/parametrs/parameters/idx
-echo 101 > /sys/module/parametrs/parameters/ch_val
-
-echo 2 > /sys/module/parametrs/parameters/idx
-echo 108 > /sys/module/parametrs/parameters/ch_val
-
-echo 3 > /sys/module/parametrs/parameters/idx
-echo 108 > /sys/module/parametrs/parameters/ch_val
-
-echo 4 > /sys/module/parametrs/parameters/idx
-echo 111 > /sys/module/parametrs/parameters/ch_val
-
-echo 5 > /sys/module/parametrs/parameters/idx
-echo 44 > /sys/module/parametrs/parameters/ch_val
-
-echo 6 > /sys/module/parametrs/parameters/idx
-echo 32 > /sys/module/parametrs/parameters/ch_val
-
-echo 7 > /sys/module/parametrs/parameters/idx
-echo 87 > /sys/module/parametrs/parameters/ch_val
-
-echo 8 > /sys/module/parametrs/parameters/idx
-echo 111 > /sys/module/parametrs/parameters/ch_val
-
-echo 9 > /sys/module/parametrs/parameters/idx
-echo 114 > /sys/module/parametrs/parameters/ch_val
-
-echo 10 > /sys/module/parametrs/parameters/idx
-echo 108 > /sys/module/parametrs/parameters/ch_val
-
-echo 11 > /sys/module/parametrs/parameters/idx
-echo 100 > /sys/module/parametrs/parameters/ch_val
-
-echo 12 > /sys/module/parametrs/parameters/idx
-echo 33 > /sys/module/parametrs/parameters/ch_val
-
-cat /sys/module/parametrs/parameters/my_str
+# Добавить элементы
+echo 10 > /sys/kernel/kernel_stack/push
+echo 20 > /sys/kernel/kernel_stack/push
+echo 30 > /sys/kernel/kernel_stack/push
+# Проверить размер
+cat /sys/kernel/kernel_stack/size
+# Вывод: 3
+# Получить вершину без удаления
+cat /sys/kernel/kernel_stack/peek
+# Вывод: 30
+# Удалить и получить элемент
+cat /sys/kernel/kernel_stack/pop
+# Вывод: 30
+# Проверить новый размер
+cat /sys/kernel/kernel_stack/size
+# Вывод: 2
+# Проверить пустоту
+cat /sys/kernel/kernel_stack/is_empty
+# Вывод: 0
+# Очистить стек
+echo 1 > /sys/kernel/kernel_stack/clear
+# Вывод: 1
+cat /sys/kernel/kernel_stack/is_empty
