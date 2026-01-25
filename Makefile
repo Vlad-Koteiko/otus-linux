@@ -1,6 +1,6 @@
 PWD := ${shell pwd}
 KERNEL_DIR ?= /lib/modules/${shell uname -r}/build
-DRV_NAME := parametrs
+DRV_NAME := kernel_fifo
 
 .PHONY: biold run remove install uninstall clean format check
 
@@ -27,7 +27,8 @@ clean:
 	$(MAKE) -C $(KERNEL_DIR) M=$(PWD) clean
 
 format:
-	clang-format -i *.c
+	find src -type f \( -name "*.c" -o -name "*.h" \) \
+		-exec clang-format -i {} +
 
 check:
 	./check.sh

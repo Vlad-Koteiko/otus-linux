@@ -1,46 +1,22 @@
 #!/bin/bash
- 
-cat /sys/module/parametrs/parameters/my_str
 
-echo -e
+# Добавить элементы
+echo 10 > /sys/module/kernel_fifo/parameters/enqueue 
+echo 20 > /sys/module/kernel_fifo/parameters/enqueue 
+echo 30 > /sys/module/kernel_fifo/parameters/enqueue 
 
-echo 0 > /sys/module/parametrs/parameters/idx
-echo 72 > /sys/module/parametrs/parameters/ch_val
- 
-echo 1 > /sys/module/parametrs/parameters/idx
-echo 101 > /sys/module/parametrs/parameters/ch_val
+cat /sys/module/kernel_fifo/parameters/size
 
-echo 2 > /sys/module/parametrs/parameters/idx
-echo 108 > /sys/module/parametrs/parameters/ch_val
+cat /sys/module/kernel_fifo/parameters/peek
 
-echo 3 > /sys/module/parametrs/parameters/idx
-echo 108 > /sys/module/parametrs/parameters/ch_val
+cat /sys/module/kernel_fifo/parameters/dequeue
 
-echo 4 > /sys/module/parametrs/parameters/idx
-echo 111 > /sys/module/parametrs/parameters/ch_val
+cat /sys/module/kernel_fifo/parameters/size
 
-echo 5 > /sys/module/parametrs/parameters/idx
-echo 44 > /sys/module/parametrs/parameters/ch_val
+cat /sys/module/kernel_fifo/parameters/available
 
-echo 6 > /sys/module/parametrs/parameters/idx
-echo 32 > /sys/module/parametrs/parameters/ch_val
+cat /sys/module/kernel_fifo/parameters/is_empty
 
-echo 7 > /sys/module/parametrs/parameters/idx
-echo 87 > /sys/module/parametrs/parameters/ch_val
+cat /sys/module/kernel_fifo/parameters/is_full
 
-echo 8 > /sys/module/parametrs/parameters/idx
-echo 111 > /sys/module/parametrs/parameters/ch_val
-
-echo 9 > /sys/module/parametrs/parameters/idx
-echo 114 > /sys/module/parametrs/parameters/ch_val
-
-echo 10 > /sys/module/parametrs/parameters/idx
-echo 108 > /sys/module/parametrs/parameters/ch_val
-
-echo 11 > /sys/module/parametrs/parameters/idx
-echo 100 > /sys/module/parametrs/parameters/ch_val
-
-echo 12 > /sys/module/parametrs/parameters/idx
-echo 33 > /sys/module/parametrs/parameters/ch_val
-
-cat /sys/module/parametrs/parameters/my_str
+echo 1 > /sys/module/kernel_fifo/parameters/clear
