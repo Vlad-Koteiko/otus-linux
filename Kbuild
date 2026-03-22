@@ -1,8 +1,9 @@
 
-obj-m := kernel_fifo.o
+obj-m := kernel_alloc.o
 
-kernel_fifo-y := \
+kernel_alloc-y := \
     src/main.o \
     src/params.o \
-		src/fifo_ops.o  \
+		src/bitmap.o  \
+		src/allocator.o  \
 

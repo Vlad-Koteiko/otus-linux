@@ -1,10 +1,13 @@
 PWD := ${shell pwd}
 KERNEL_DIR ?= /lib/modules/${shell uname -r}/build
-DRV_NAME := kernel_fifo
+DRV_NAME := kernel_alloc
+BUILD_DIR := $(PWD)/build
 
-.PHONY: biold run remove install uninstall clean format check
+.PHONY: build run remove install uninstall clean format check 
 
-build: 
+build:
+	mkdir -p $(BUILD_DIR)
+	bear --output $(BUILD_DIR)/compile_commands.json -- \
 	$(MAKE) -C $(KERNEL_DIR) M=$(PWD) modules
 
 run:

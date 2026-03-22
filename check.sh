@@ -1,22 +1,13 @@
 #!/bin/bash
 
-# Добавить элементы
-echo 10 > /sys/module/kernel_fifo/parameters/enqueue 
-echo 20 > /sys/module/kernel_fifo/parameters/enqueue 
-echo 30 > /sys/module/kernel_fifo/parameters/enqueue 
+cat /sys/module/kernel_alloc/parameters/stats
 
-cat /sys/module/kernel_fifo/parameters/size
+echo 8192 > /sys/module/kernel_alloc/parameters/alloc
+echo 16384 > /sys/module/kernel_alloc/parameters/alloc
 
-cat /sys/module/kernel_fifo/parameters/peek
+cat /sys/module/kernel_alloc/parameters/stats
 
-cat /sys/module/kernel_fifo/parameters/dequeue
+# echo 0xffff888144e08000> /sys/module/kernel_alloc/parameters/free
 
-cat /sys/module/kernel_fifo/parameters/size
+cat /sys/module/kernel_alloc/parameters/stats
 
-cat /sys/module/kernel_fifo/parameters/available
-
-cat /sys/module/kernel_fifo/parameters/is_empty
-
-cat /sys/module/kernel_fifo/parameters/is_full
-
-echo 1 > /sys/module/kernel_fifo/parameters/clear

@@ -1,0 +1,22 @@
+CompileFlags:
+  Add: [
+    "-D__KERNEL__",
+    "-DMODULE",
+
+    "-I/home/mechanic/Projects/linux/otus/shared_folder/usr/src/linux-headers-6.1.130/include",
+    "-I/home/mechanic/Projects/linux/otus/shared_folder/usr/src/linux-headers-6.1.130/include/uapi",
+    "-I/home/mechanic/Projects/linux/otus/shared_folder/usr/src/linux-headers-6.1.130/include/generated/uapi",
+
+    "-I/home/mechanic/Projects/linux/otus/shared_folder/usr/src/linux-headers-6.1.130/arch/x86/include",
+    "-I/home/mechanic/Projects/linux/otus/shared_folder/usr/src/linux-headers-6.1.130/arch/x86/include/uapi",
+    "-I/home/mechanic/Projects/linux/otus/shared_folder/usr/src/linux-headers-6.1.130/arch/x86/include/generated"
+  ]
+
+  Remove: [
+    "-mrecord-mcount",
+    "-fconserve-stack",
+    "-fno-var-tracking-assignments",
+    "-fasan-shadow-offset=*",
+    "-fno-allow-store-data-races",
+    "-mpreferred-stack-boundary=*"
+  ]

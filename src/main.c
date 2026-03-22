@@ -1,31 +1,30 @@
 #define pr_fmt(fmt) KBUILD_MODNAME ": " fmt
 
-#include "params.h"
+#include "allocator.h"
 #include <linux/init.h>
 #include <linux/kernel.h>
 #include <linux/module.h>
 
-static int __init m_init(void) {
+static int __init kernel_alloc_init(void) {
+  pr_info("initializing\n");
 
-  int ret;
-  pr_info("init \n");
-  ret = fifo_init(100);
-
-  if (ret) {
-    pr_err("fifo failed init");
+  if (allocator_init() != ALLOC_OK) {
+    pr_info("initialization failed\n");
+    return -ENOMEM;
   }
 
+  pr_info("initialized successfully\n");
   return 0;
 }
 
-static void __exit m_exit(void) {
-  fifo_free();
-  pr_info("exit \n");
+static void __exit kernel_alloc_exit(void) {
+  allocator_cleanup();
+  pr_info("unloaded\n");
 }
 
-module_init(m_init);
-module_exit(m_exit);
+module_init(kernel_alloc_init);
+module_exit(kernel_alloc_exit);
 
 MODULE_LICENSE("GPL");
 MODULE_AUTHOR("Vlad Koteiko");
-MODULE_DESCRIPTION("A modules struck stack");
+MODULE_DESCRIPTION("A modules struck bitmap");
