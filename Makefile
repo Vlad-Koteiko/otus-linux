@@ -1,7 +1,8 @@
 PWD := ${shell pwd}
 KERNEL_DIR ?= /lib/modules/${shell uname -r}/build
-DRV_NAME := kernel_alloc
+DRV_NAME := kernel_timer
 BUILD_DIR := $(PWD)/build
+MAKEFLAGS += -j$(shell nproc)
 
 .PHONY: build run remove install uninstall clean format check 
 

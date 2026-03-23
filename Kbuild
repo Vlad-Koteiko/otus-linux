@@ -1,9 +1,8 @@
 
-obj-m := kernel_alloc.o
+obj-m := kernel_timer.o
 
-kernel_alloc-y := \
+kernel_timer-y := \
     src/main.o \
     src/params.o \
-		src/bitmap.o  \
-		src/allocator.o  \
+    src/timer.o \
 
