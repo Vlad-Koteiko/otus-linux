@@ -1,13 +1,22 @@
 #!/bin/bash
 
-cat /sys/module/kernel_alloc/parameters/stats
+echo 42 > /sys/module/kernel_hashtable/parameters/search
+cat /sys/module/kernel_hashtable/parameters/result
 
-echo 8192 > /sys/module/kernel_alloc/parameters/alloc
-echo 16384 > /sys/module/kernel_alloc/parameters/alloc
+echo 7 > /sys/module/kernel_hashtable/parameters/search
+cat /sys/module/kernel_hashtable/parameters/result
 
-cat /sys/module/kernel_alloc/parameters/stats
+echo 777 > /sys/module/kernel_hashtable/parameters/search
+cat /sys/module/kernel_hashtable/parameters/result
 
-# echo 0xffff888144e08000> /sys/module/kernel_alloc/parameters/free
+echo 2 > /sys/module/kernel_hashtable/parameters/bucket_id
+cat /sys/module/kernel_hashtable/parameters/bucket_dump
 
-cat /sys/module/kernel_alloc/parameters/stats
+echo 43 > /sys/module/kernel_hashtable/parameters/bucket_id
+cat /sys/module/kernel_hashtable/parameters/bucket_dump
 
+echo 50 > /sys/module/kernel_hashtable/parameters/bucket_id
+cat /sys/module/kernel_hashtable/parameters/bucket_dump
+
+
+echo 1 > /sys/module/kernel_hashtable/parameters/rebuild

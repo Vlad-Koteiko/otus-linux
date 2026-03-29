@@ -1,30 +1,44 @@
 #define pr_fmt(fmt) KBUILD_MODNAME ": " fmt
 
-#include "allocator.h"
+#include "common.h"
 #include <linux/init.h>
 #include <linux/kernel.h>
 #include <linux/module.h>
+#include <linux/slab.h>
 
-static int __init kernel_alloc_init(void) {
+struct bucket_search_ctx *ctx;
+
+static int __init kernel_hash_init(void) {
+
   pr_info("initializing\n");
 
-  if (allocator_init() != ALLOC_OK) {
-    pr_info("initialization failed\n");
-    return -ENOMEM;
-  }
+  int ret;
 
-  pr_info("initialized successfully\n");
-  return 0;
+  ctx = kzalloc(sizeof(*ctx), GFP_KERNEL);
+  if (!ctx)
+    return BS_NOMEN;
+
+  ctx->array_size = array_size;
+
+  hash_init(ctx->htable);
+
+  ret = build_table(ctx);
+  if (ret)
+    return ret;
+
+  return BS_OK;
 }
 
-static void __exit kernel_alloc_exit(void) {
-  allocator_cleanup();
+static void __exit kernel_hash_exit(void) {
+
+  free_table(ctx);
+  kfree(ctx);
   pr_info("unloaded\n");
 }
 
-module_init(kernel_alloc_init);
-module_exit(kernel_alloc_exit);
+module_init(kernel_hash_init);
+module_exit(kernel_hash_exit);
 
 MODULE_LICENSE("GPL");
 MODULE_AUTHOR("Vlad Koteiko");
-MODULE_DESCRIPTION("A modules struck bitmap");
+MODULE_DESCRIPTION("A modules struck hashtable");

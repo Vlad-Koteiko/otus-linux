@@ -1,9 +1,9 @@
 
-obj-m := kernel_alloc.o
+obj-m := kernel_hashtable.o
 
-kernel_alloc-y := \
+ kernel_hashtable-y := \
     src/main.o \
     src/params.o \
-		src/bitmap.o  \
-		src/allocator.o  \
+    src/build.o \
+    src/search.o \
 
