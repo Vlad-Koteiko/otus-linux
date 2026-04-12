@@ -1,22 +1,19 @@
 #!/bin/bash
 
-echo 42 > /sys/module/kernel_hashtable/parameters/search
-cat /sys/module/kernel_hashtable/parameters/result
+echo 1 > /sys/module/kernel_thread/parameters/run
 
-echo 7 > /sys/module/kernel_hashtable/parameters/search
-cat /sys/module/kernel_hashtable/parameters/result
+cat /sys/module/kernel_thread/parameters/result
 
-echo 777 > /sys/module/kernel_hashtable/parameters/search
-cat /sys/module/kernel_hashtable/parameters/result
+cat /sys/module/kernel_thread/parameters/stats
 
-echo 2 > /sys/module/kernel_hashtable/parameters/bucket_id
-cat /sys/module/kernel_hashtable/parameters/bucket_dump
+echo 1 > /sys/module/kernel_thread/parameters/reset
 
-echo 43 > /sys/module/kernel_hashtable/parameters/bucket_id
-cat /sys/module/kernel_hashtable/parameters/bucket_dump
+echo 1 > /sys/module/kernel_thread/parameters/lock_type
 
-echo 50 > /sys/module/kernel_hashtable/parameters/bucket_id
-cat /sys/module/kernel_hashtable/parameters/bucket_dump
+echo 1 > /sys/module/kernel_thread/parameters/run
 
+cat /sys/module/kernel_thread/parameters/result
 
-echo 1 > /sys/module/kernel_hashtable/parameters/rebuild
+cat /sys/module/kernel_thread/parameters/stats
+
+echo 1 > /sys/module/kernel_thread/parameters/reset

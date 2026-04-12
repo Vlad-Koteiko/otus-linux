@@ -2,37 +2,48 @@
 #define COMMON_H
 
 #include <linux/errno.h>
-#include <linux/hashtable.h>
+#include <linux/kthread.h>
+#include <linux/ktime.h>
+#include <linux/mutex.h>
+#include <linux/semaphore.h>
+#include <linux/spinlock.h>
 
-#define num_buckets_bits 6
-#define BS_OK 0
-#define BS_INVALID -EINVAL
-#define BS_NOMEN -ENOMEM
-#define BS_NOT_FOUND -ENOENT
+#define SD_OK 0
+#define SD_INVALID -EINVAL
+#define SD_NOMEN -ENOMEM
+#define SD_BUSY -EBUSY
 
-extern unsigned int array_size;
+#define WAIT_THRESHOLD_NS 500
 
-struct hash_entry {
-  struct hlist_node node;
-  unsigned int value;
+struct sync_ctx {
+  unsigned int num_threads;
+  unsigned int iterations;
+  unsigned int lock_type;
+
+  long long shared_counter;
+
+  spinlock_t slock;
+  struct mutex mlock;
+  struct semaphore sem;
+
+  ktime_t total_wait_time;
+  unsigned int contention_count;
+
+  struct task_struct **threads;
+  atomic_t threads_done;
+
+  int last_run_result;
 };
 
-struct bucket_search_ctx {
-  unsigned int array_size;
-
-  DECLARE_HASHTABLE(htable, num_buckets_bits);
-
-  int last_found;
-  unsigned int last_value;
-  unsigned int last_bucket;
-  unsigned int current_bucket_id;
+struct worker_args {
+  struct sync_ctx *ctx;
+  unsigned int thread_id;
+  ktime_t wait_time;
 };
 
-extern struct bucket_search_ctx *ctx;
-
-int build_table(struct bucket_search_ctx *ctx);
-void free_table(struct bucket_search_ctx *ctx);
-int do_search(struct bucket_search_ctx *ctx, unsigned int x);
-int cmp(const void *a, const void *b);
+void sync_lock(struct sync_ctx *ctx);
+void sync_unlock(struct sync_ctx *ctx);
+int worker_fn(void *data);
+void reset(struct sync_ctx *g_ctx);
 
 #endif

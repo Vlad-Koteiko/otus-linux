@@ -1,9 +1,9 @@
 
-obj-m := kernel_hashtable.o
+obj-m := kernel_thread.o
 
- kernel_hashtable-y := \
+ kernel_thread-y := \
     src/main.o \
     src/params.o \
-    src/build.o \
-    src/search.o \
+    src/worker.o \
+    src/sync.o \
 

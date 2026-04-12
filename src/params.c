@@ -2,112 +2,179 @@
 
 #include "common.h"
 #include <linux/kernel.h>
+#include <linux/kthread.h>
 #include <linux/moduleparam.h>
 #include <linux/slab.h>
-#include <linux/sort.h>
 
-unsigned int array_size = 1024;
+extern struct sync_ctx g_ctx;
 
-module_param(array_size, uint, 0644);
+/* ===================== RUN ===================== */
 
-static int param_set_search(const char *val, const struct kernel_param *kp) {
-  unsigned int x;
-  if (kstrtouint(val, 10, &x)) {
-    pr_warn("Incorrect search parameter");
-    return BS_INVALID;
+static int param_set_run(const char *val, const struct kernel_param *kp) {
+  unsigned long v;
+  int i;
+
+  pr_info("run threads \n");
+
+  if (kstrtoul(val, 10, &v)) {
+    pr_warn("Incorrect parameter/");
+    return SD_INVALID;
   }
 
-  return do_search(ctx, x);
+  if (v != 1)
+    return SD_INVALID;
+
+  if (atomic_read(&g_ctx.threads_done) != g_ctx.num_threads &&
+      atomic_read(&g_ctx.threads_done) != 0)
+    return SD_BUSY;
+
+  g_ctx.threads = kmalloc_array(g_ctx.num_threads, sizeof(struct task_struct *),
+                                GFP_KERNEL);
+
+  if (!g_ctx.threads)
+    return SD_NOMEN;
+
+  for (i = 0; i < g_ctx.num_threads; i++) {
+    struct worker_args *args;
+
+    args = kmalloc(sizeof(*args), GFP_KERNEL);
+    if (args == 0)
+      return SD_NOMEN;
+
+    args->ctx = &g_ctx;
+    args->thread_id = i;
+    args->wait_time = 0;
+
+    g_ctx.threads[i] = kthread_create(worker_fn, args, "worker_%d\n", i);
+
+    if (IS_ERR(g_ctx.threads[i]))
+      return SD_NOMEN;
+
+    wake_up_process(g_ctx.threads[i]);
+  }
+
+  while (atomic_read(&g_ctx.threads_done) < g_ctx.num_threads)
+    schedule();
+
+  return SD_OK;
 }
+
+/* ===================== RESULT ===================== */
 
 static int param_get_result(char *buffer, const struct kernel_param *kp) {
-  return sprintf(buffer, "found -> %d value -> %u bucket -> %u\n",
-                 ctx->last_found, ctx->last_value, ctx->last_bucket);
+  const char *lock_name = (g_ctx.lock_type == 0)   ? "spinlock"
+                          : (g_ctx.lock_type == 1) ? "mutex"
+                                                   : "semaphore";
+
+  return sprintf(buffer, "counter=%lld threads=%u iterations=%u lock=%s %s\n",
+                 g_ctx.shared_counter, g_ctx.num_threads, g_ctx.iterations,
+                 lock_name, (g_ctx.shared_counter == 0) ? "ok" : "race");
 }
 
-static int param_rebuild(const char *val, const struct kernel_param *kp) {
-  unsigned int v;
-  if (kstrtouint(val, 10, &v))
-    return BS_INVALID;
+/* ===================== STATS ===================== */
 
-  if (v == 0)
-    return BS_OK;
+static int param_get_stats(char *buffer, const struct kernel_param *kp) {
+  unsigned long long total = ktime_to_ns(g_ctx.total_wait_time);
+  unsigned int avg = total / g_ctx.contention_count;
 
-  free_table(ctx);
-  hash_init(ctx->htable);
-  return build_table(ctx);
+  return sprintf(buffer, "contention=%u total_wait_ns=%lld avg_wait_ns=%u\n",
+                 g_ctx.contention_count, total, avg);
 }
 
-static int param_set_bucket(const char *val, const struct kernel_param *kp) {
-  unsigned int id;
-  if (kstrtouint(val, 10, &id))
-    return BS_INVALID;
+/* ===================== RESET ===================== */
 
-  if (id >= (1 << num_buckets_bits))
-    return BS_INVALID;
+static int param_set_reset(const char *val, const struct kernel_param *kp) {
+  unsigned long v;
 
-  pr_info("set current bucket id -> %d", id);
+  if (kstrtoul(val, 10, &v))
+    return SD_INVALID;
 
-  ctx->current_bucket_id = id;
-  return BS_OK;
+  if (!v)
+    return SD_INVALID;
+
+  if (atomic_read(&g_ctx.threads_done) != g_ctx.num_threads &&
+      atomic_read(&g_ctx.threads_done) != 0)
+    return SD_BUSY;
+
+  reset(&g_ctx);
+
+  if (g_ctx.threads) {
+    kfree(g_ctx.threads);
+    g_ctx.threads = NULL;
+  }
+  return SD_OK;
 }
 
-static int param_get_bucket_dump(char *buffer, const struct kernel_param *kp) {
-  struct hash_entry *entry;
-  struct hash_entry **arr;
-  int count = 0, i = 0;
-  int bkt = ctx->current_bucket_id;
+/* ===================== PARAM VALIDATION ===================== */
 
-  hlist_for_each_entry(entry, &ctx->htable[bkt], node) { count++; }
+static int param_set_uint_range(const char *val,
+                                const struct kernel_param *kp) {
+  unsigned int tmp;
 
-  if (count == 0)
-    return sprintf(buffer, "bucket -> %u len -> 0\n", bkt);
+  if (kstrtouint(val, 10, &tmp)) {
+    pr_warn("invalid param");
+    return SD_INVALID;
+  }
 
-  arr = kmalloc_array(count, sizeof(*arr), GFP_KERNEL);
-  if (!arr)
-    return BS_NOMEN;
+  if (kp->arg == &g_ctx.num_threads) {
+    if (tmp < 1 || tmp > 32) {
+      pr_warn("invalid param");
+      return SD_INVALID;
+    }
+    g_ctx.num_threads = tmp;
+    pr_info("param num_threads %d\n", g_ctx.num_threads);
+  }
 
-  hlist_for_each_entry(entry, &ctx->htable[bkt], node) { arr[i++] = entry; }
+  if (kp->arg == &g_ctx.iterations) {
+    if (tmp < 1 || tmp > 1000000) {
+      pr_warn("invalid param");
+      return SD_INVALID;
+    }
+    g_ctx.iterations = tmp;
+    pr_info("param iterations %d\n", g_ctx.iterations);
+  }
 
-  sort(arr, count, sizeof(*arr), cmp, NULL);
+  if (kp->arg == &g_ctx.lock_type) {
+    if (tmp > 2) {
+      pr_warn("invalid param");
+      return SD_INVALID;
+    }
+    g_ctx.lock_type = tmp;
+    pr_info("param lock_type %d\n", g_ctx.lock_type);
+  }
 
-  i = sprintf(buffer, "bucket -> %u len -> %d: ", bkt, count);
-
-  for (int j = 0; j < count; j++)
-    i += sprintf(buffer + i, "%u ", arr[j]->value);
-
-  i += sprintf(buffer + i, "\n");
-
-  kfree(arr);
-  return i;
+  return 0;
 }
 
-static const struct kernel_param_ops search_ops = {
-    .set = param_set_search,
+/* ===================== OPS ===================== */
+
+static const struct kernel_param_ops run_ops = {
+    .set = param_set_run,
 };
 
 static const struct kernel_param_ops result_ops = {
     .get = param_get_result,
 };
 
-static const struct kernel_param_ops rebuild_ops = {
-    .set = param_rebuild,
+static const struct kernel_param_ops stats_ops = {
+    .get = param_get_stats,
 };
 
-static const struct kernel_param_ops bucket_ops = {
-    .set = param_set_bucket,
+static const struct kernel_param_ops reset_ops = {
+    .set = param_set_reset,
 };
 
-static const struct kernel_param_ops bucket_dump_ops = {
-    .get = param_get_bucket_dump,
+static const struct kernel_param_ops uint_ops = {
+    .set = param_set_uint_range,
 };
 
-module_param_cb(search, &search_ops, NULL, 0200);
+/* ===================== REGISTRATION ===================== */
 
+module_param_cb(run, &run_ops, NULL, 0200);
 module_param_cb(result, &result_ops, NULL, 0444);
+module_param_cb(stats, &stats_ops, NULL, 0444);
+module_param_cb(reset, &reset_ops, NULL, 0200);
 
-module_param_cb(rebuild, &rebuild_ops, NULL, 0200);
-
-module_param_cb(bucket_id, &bucket_ops, NULL, 0200);
-
-module_param_cb(bucket_dump, &bucket_dump_ops, NULL, 0444);
+module_param_cb(num_threads, &uint_ops, &g_ctx.num_threads, 0644);
+module_param_cb(iterations, &uint_ops, &g_ctx.iterations, 0644);
+module_param_cb(lock_type, &uint_ops, &g_ctx.lock_type, 0644);

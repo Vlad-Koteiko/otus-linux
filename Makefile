@@ -1,6 +1,6 @@
 PWD := ${shell pwd}
 KERNEL_DIR ?= /lib/modules/${shell uname -r}/build
-DRV_NAME := kernel_hashtable
+DRV_NAME := kernel_thread
 BUILD_DIR := $(PWD)/build
 
 .PHONY: build run remove install uninstall clean format check 
@@ -11,7 +11,7 @@ build:
 	$(MAKE) -C $(KERNEL_DIR) M=$(PWD) modules
 
 run:
-	insmod $(PWD)/$(DRV_NAME).ko array_size=1000 
+	insmod $(PWD)/$(DRV_NAME).ko num_threads=8 iterations=5000 lock_type=0
 
 remove:
 	rmmod $(DRV_NAME).ko
