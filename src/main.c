@@ -6,31 +6,48 @@
 #include <linux/module.h>
 #include <linux/slab.h>
 
-struct sync_ctx g_ctx;
+struct pc_ctx ctx;
 
-static int __init kernel_hash_init(void) {
+static int __init kernel_workqueue_init(void) {
+
+  int ret;
 
   pr_info("init\n");
-  reset(&g_ctx);
-  spin_lock_init(&g_ctx.slock);
-  mutex_init(&g_ctx.mlock);
-  sema_init(&g_ctx.sem, 1);
 
-  return SD_OK;
+  atomic_set(&ctx.produced, 0);
+  atomic_set(&ctx.dropped, 0);
+  atomic_set(&ctx.consumed, 0);
+
+  mutex_init(&ctx.stats_lock);
+  ret = kfifo_alloc(&ctx.fifo, ctx.fifo_size, GFP_KERNEL);
+
+  if (ret)
+    return PC_INVALID;
+
+  hrtimer_init(&ctx.timer, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
+  ctx.timer.function = producer_cb;
+
+  return PC_OK;
 }
 
-static void __exit kernel_hash_exit(void) {
+static void __exit kernel_workqueue_exit(void) {
 
-  if (g_ctx.threads) {
-    kfree(g_ctx.threads);
-    g_ctx.threads = NULL;
-  }
   pr_info("exit\n");
+
+  hrtimer_cancel(&ctx.timer);
+  tasklet_kill(&ctx.tasklet);
+
+  if (ctx.wq) {
+    flush_workqueue(ctx.wq);
+    destroy_workqueue(ctx.wq);
+  }
+
+  kfifo_free(&ctx.fifo);
 }
 
-module_init(kernel_hash_init);
-module_exit(kernel_hash_exit);
+module_init(kernel_workqueue_init);
+module_exit(kernel_workqueue_exit);
 
 MODULE_LICENSE("GPL");
 MODULE_AUTHOR("Vlad Koteiko");
-MODULE_DESCRIPTION("A modules struck threads");
+MODULE_DESCRIPTION("A modules struck workqueue");

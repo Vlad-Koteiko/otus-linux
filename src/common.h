@@ -1,49 +1,48 @@
 #ifndef COMMON_H
 #define COMMON_H
 
+#include <linux/delay.h>
 #include <linux/errno.h>
-#include <linux/kthread.h>
-#include <linux/ktime.h>
+#include <linux/interrupt.h>
+#include <linux/kfifo.h>
 #include <linux/mutex.h>
-#include <linux/semaphore.h>
-#include <linux/spinlock.h>
+#include <linux/types.h>
+#include <linux/workqueue.h>
 
-#define SD_OK 0
-#define SD_INVALID -EINVAL
-#define SD_NOMEN -ENOMEM
-#define SD_BUSY -EBUSY
+#define PC_OK 0
+#define PC_INVALID -EINVAL
+#define PC_NOMEN -ENOMEM
+#define PC_BUSY -EBUSY
+#define PC_TIMEOUT -ETIMEDOUT
 
-#define WAIT_THRESHOLD_NS 500
+struct pc_ctx {
 
-struct sync_ctx {
-  unsigned int num_threads;
-  unsigned int iterations;
-  unsigned int lock_type;
+  unsigned int fifo_size;
+  unsigned int num_events;
+  unsigned int interval_us;
+  unsigned int consumer_type;
 
-  long long shared_counter;
+  DECLARE_KFIFO_PTR(fifo, unsigned int);
 
-  spinlock_t slock;
-  struct mutex mlock;
-  struct semaphore sem;
+  struct hrtimer timer;
+  atomic_t produced;
+  atomic_t dropped;
 
-  ktime_t total_wait_time;
-  unsigned int contention_count;
+  struct tasklet_struct tasklet;
 
-  struct task_struct **threads;
-  atomic_t threads_done;
+  struct workqueue_struct *wq;
+  struct work_struct work;
 
-  int last_run_result;
+  atomic_t consumed;
+  u64 sum;
+  unsigned int last_value;
+  struct mutex stats_lock;
+
+  int running;
 };
 
-struct worker_args {
-  struct sync_ctx *ctx;
-  unsigned int thread_id;
-  ktime_t wait_time;
-};
-
-void sync_lock(struct sync_ctx *ctx);
-void sync_unlock(struct sync_ctx *ctx);
-int worker_fn(void *data);
-void reset(struct sync_ctx *g_ctx);
+void tasklet_consumer(unsigned long data);
+void work_consumer(struct work_struct *work);
+enum hrtimer_restart producer_cb(struct hrtimer *t);
 
 #endif
