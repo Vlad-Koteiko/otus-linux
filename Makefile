@@ -1,33 +1,20 @@
 PWD := ${shell pwd}
-KERNEL_DIR ?= /lib/modules/${shell uname -r}/build
-DRV_NAME := kernel_workqueue
+DRV_NAME := project_work
 BUILD_DIR := $(PWD)/build
 
-.PHONY: build run remove install uninstall clean format check 
+CROSS_COMPILE := /home/mechanic/Projects/linux/otus/projectWork/arm-gnu-toolchain-15.2.rel1-x86_64-arm-none-linux-gnueabihf/bin/arm-none-linux-gnueabihf-
+ARCH := arm
+KERNEL_DIR := /home/mechanic/Projects/linux/otus/projectWork/linux-5.4.31 
+
+.PHONY: build clean format check 
 
 build:
 	mkdir -p $(BUILD_DIR)
 	bear --output $(BUILD_DIR)/compile_commands.json -- \
-	$(MAKE) -C $(KERNEL_DIR) M=$(PWD) modules
-
-run:
-	insmod $(PWD)/$(DRV_NAME).ko fifo_size=64 num_events=500 interval_us=170 consumer_type=0
-
-remove:
-	rmmod $(DRV_NAME).ko
-
-install:
-	cp ${DRV_NAME}.ko /lib/modules/$(shell uname -r)
-	/sbin/depmod -a
-	/sbin/modprobe $(DRV_NAME)
-
-uninstall:
-	/sbin/modprobe -r ${DRV_NAME}
-	rm -f /lib/modules/$(shell uname -r)/$(DRV_NAME).ko
-	/sbin/depmod -a
+	$(MAKE) ARCH=$(ARCH) CROSS_COMPILE=$(CROSS_COMPILE) -C $(KERNEL_DIR) M=$(PWD) modules
 
 clean:
-	$(MAKE) -C $(KERNEL_DIR) M=$(PWD) clean
+	$(MAKE) ARCH=$(ARCH) CROSS_COMPILE=$(CROSS_COMPILE) -C $(KERNEL_DIR) M=$(PWD) clean 
 
 format:
 	find src -type f \( -name "*.c" -o -name "*.h" \) \

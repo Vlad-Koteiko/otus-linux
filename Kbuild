@@ -1,9 +1,7 @@
 
-obj-m := kernel_workqueue.o
+obj-m :=  project_work.o
 
- kernel_workqueue-y := \
+  project_work-y := \
     src/main.o \
-    src/params.o \
-    src/producer.o \
-    src/consumer.o \
+    src/icm20608.o \
 

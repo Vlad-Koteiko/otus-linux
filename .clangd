@@ -1,15 +1,15 @@
 CompileFlags:
-  Add: [
+   Add: [
     "-D__KERNEL__",
     "-DMODULE",
 
-    "-I/home/mechanic/Projects/linux/otus/shared_folder/usr/src/linux-headers-6.1.130/include",
-    "-I/home/mechanic/Projects/linux/otus/shared_folder/usr/src/linux-headers-6.1.130/include/uapi",
-    "-I/home/mechanic/Projects/linux/otus/shared_folder/usr/src/linux-headers-6.1.130/include/generated/uapi",
+    "-I/home/mechanic/Projects/linux/otus/projectWork/linux-5.4.31/include",
+    "-I/home/mechanic/Projects/linux/otus/projectWork/linux-5.4.31/include/uapi",
+    "-I/home/mechanic/Projects/linux/otus/projectWork/linux-5.4.31/include/generated/uapi",
 
-    "-I/home/mechanic/Projects/linux/otus/shared_folder/usr/src/linux-headers-6.1.130/arch/x86/include",
-    "-I/home/mechanic/Projects/linux/otus/shared_folder/usr/src/linux-headers-6.1.130/arch/x86/include/uapi",
-    "-I/home/mechanic/Projects/linux/otus/shared_folder/usr/src/linux-headers-6.1.130/arch/x86/include/generated"
+    "-I/home/mechanic/Projects/linux/otus/projectWork/linux-5.4.31/arch/arm/include",
+    "-I/home/mechanic/Projects/linux/otus/projectWork/linux-5.4.31/arch/arm/include/uapi",
+    "-I/home/mechanic/Projects/linux/otus/projectWork/linux-5.4.31/arch/arm/include/generated"
   ]
 
   Remove: [
