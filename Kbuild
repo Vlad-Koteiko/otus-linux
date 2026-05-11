@@ -1,9 +1,10 @@
 
-obj-m := kernel_workqueue.o
+obj-m := kernel_msgpool.o
 
- kernel_workqueue-y := \
+ kernel_msgpool-y := \
     src/main.o \
     src/params.o \
-    src/producer.o \
-    src/consumer.o \
+    src/queue.o \
+    src/alloc.o \
+    src/timer.o \
 

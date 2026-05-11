@@ -6,171 +6,159 @@
 #include <linux/moduleparam.h>
 #include <linux/slab.h>
 
-extern struct pc_ctx ctx;
+extern struct msgpool_ctx g_ctx;
 
-/* ===================== RUN ===================== */
+/* ===================== SEND ===================== */
 
-static int param_set_run(const char *val, const struct kernel_param *kp) {
+static int param_set_send(const char *val, const struct kernel_param *kp) {
+  struct msg *m;
+  int ret;
 
+  if (!val)
+    return MP_INVALID;
+
+  m = msg_alloc(&g_ctx);
+  if (!m)
+    return MP_NOMEN;
+
+  strscpy(m->text, val, MSG_TEXT_MAX);
+  strreplace(m->text, '\n', '\0');
+  m->enqueue_time = ktime_get();
+  m->seq = g_ctx.seq_counter++;
+
+  ret = queue_enqueue(&g_ctx, m);
+  if (ret) {
+    msg_free(&g_ctx, m);
+    atomic_inc(&g_ctx.dropped_total);
+    return MP_NOMEN;
+  }
+
+  atomic_inc(&g_ctx.sent_total);
+
+  return MP_OK;
+}
+
+/* ===================== FLUSH ===================== */
+
+static int param_set_flush(const char *val, const struct kernel_param *kp) {
   int v;
+  int flushed;
+
   if (kstrtoint(val, 10, &v))
-    return PC_INVALID;
+    return MP_INVALID;
 
-  if (v != 1)
-    return PC_INVALID;
+  if (v == 0)
+    return MP_INVALID;
 
-  if (ctx.running)
-    return PC_BUSY;
+  flushed = queue_flush(&g_ctx);
+  atomic_add(flushed, &g_ctx.flushed_total);
 
-  ctx.running = 1;
+  pr_info("flushed %d message(s)\n", flushed);
 
-  pr_info("run worker\n");
-
-  kfifo_reset(&ctx.fifo);
-  atomic_set(&ctx.produced, 0);
-  atomic_set(&ctx.dropped, 0);
-  atomic_set(&ctx.consumed, 0);
-  ctx.sum = 0;
-  ctx.last_value = 0;
-
-  if (ctx.consumer_type == 0) {
-    tasklet_init(&ctx.tasklet, tasklet_consumer, (unsigned long)&ctx);
-  } else {
-    ctx.wq = create_singlethread_workqueue("pc_wq");
-    INIT_WORK(&ctx.work, work_consumer);
-  }
-
-  hrtimer_start(&ctx.timer, ns_to_ktime(ctx.interval_us * 1000),
-                HRTIMER_MODE_REL);
-
-  return PC_OK;
+  return MP_OK;
 }
 
-static int result_get(char *buffer, const struct kernel_param *kp) {
-  int produced = atomic_read(&ctx.produced);
-  int consumed = atomic_read(&ctx.consumed);
-  int dropped = atomic_read(&ctx.dropped);
+/* ===================== INBOX ===================== */
 
-  if (consumed < produced) {
-    return sprintf(
-        buffer,
-        "produced=%d consumed=%d dropped=%d consumer=%s warn: lost=%d\n",
-        produced, consumed, dropped,
-        ctx.consumer_type ? "workqueue" : "tasklet", produced - consumed);
-  }
+static int param_get_inbox(char *buffer, const struct kernel_param *kp) {
+  int len;
 
-  return sprintf(buffer, "produced=%d consumed=%d dropped=%d consumer=%s ok\n",
-                 produced, consumed, dropped,
-                 ctx.consumer_type ? "workqueue" : "tasklet");
+  spin_lock(&g_ctx.last_msg_lock);
+  len = sprintf(buffer, "%s\n", g_ctx.last_msg);
+  spin_unlock(&g_ctx.last_msg_lock);
+
+  return len;
 }
 
-static int stats_get(char *buffer, const struct kernel_param *kp) {
-  int consumed = atomic_read(&ctx.consumed);
-  u64 avg = consumed ? ctx.sum / consumed : 0;
+/* ===================== STATS ===================== */
+
+static int param_get_stats(char *buffer, const struct kernel_param *kp) {
+  const char *alloc = (g_ctx.alloc_type == 0) ? "kmem_cache" : "mempool";
 
   return sprintf(
-      buffer, "produced=%d consumed=%d dropped=%d sum=%llu last=%u avg=%llu\n",
-      atomic_read(&ctx.produced), consumed, atomic_read(&ctx.dropped), ctx.sum,
-      ctx.last_value, avg);
+      buffer,
+      "sent=%d consumed=%d flushed=%d dropped=%d queued=%u alloc=%s "
+      "interval_ms=%u\n",
+      atomic_read(&g_ctx.sent_total), atomic_read(&g_ctx.consumed_total),
+      atomic_read(&g_ctx.flushed_total), atomic_read(&g_ctx.dropped_total),
+      g_ctx.queue.count, alloc, g_ctx.interval_ms);
 }
-
-static int reset_set(const char *val, const struct kernel_param *kp) {
-  int v;
-  if (kstrtoint(val, 10, &v))
-    return PC_INVALID;
-
-  if (v != 1)
-    return PC_INVALID;
-
-  hrtimer_cancel(&ctx.timer);
-  tasklet_kill(&ctx.tasklet);
-
-  if (ctx.wq) {
-    flush_workqueue(ctx.wq);
-    destroy_workqueue(ctx.wq);
-    ctx.wq = NULL;
-  }
-
-  kfifo_reset(&ctx.fifo);
-
-  ctx.running = 0;
-
-  return PC_OK;
-}
-
-/* ===================== PARAM VALIDATION ===================== */
 
 static int param_set_uint_range(const char *val,
                                 const struct kernel_param *kp) {
   unsigned int tmp;
 
   if (kstrtouint(val, 10, &tmp)) {
-    pr_warn("invalid param");
-    return PC_INVALID;
+    pr_warn("invalid param\n");
+    return MP_INVALID;
   }
 
-  if (kp->arg == &ctx.fifo_size) {
+  /* alloc_type: 0 = kmem_cache, 1 = mempool */
+  if (kp->arg == &g_ctx.alloc_type) {
 
-    if (tmp < 4 || tmp > 1024 || ((tmp & (tmp - 1)) != 0)) {
-      pr_warn("invalid param");
-      return PC_INVALID;
+    if (tmp > 1) {
+      pr_warn("alloc_type must be 0 or 1\n");
+      return MP_INVALID;
     }
 
-    ctx.fifo_size = tmp;
-    pr_info("param fifo size %d\n", ctx.fifo_size);
-  }
-
-  if (kp->arg == &ctx.num_events) {
-
-    if (tmp < 1 || tmp > 50000) {
-      pr_warn("invalid param");
-      return PC_INVALID;
+    if (g_ctx.queue.count != 0) {
+      pr_warn("queue not empty\n");
+      return MP_BUSY;
     }
 
-    ctx.num_events = tmp;
-    pr_info("param num events %d\n", ctx.num_events);
+    g_ctx.alloc_type = tmp;
+    pr_info("alloc_type=%u\n", tmp);
   }
 
-  if (kp->arg == &ctx.interval_us) {
+  /* pool_min_nr: 1..64 */
+  if (kp->arg == &g_ctx.pool_min_nr) {
 
-    if (tmp < 100 || tmp > 100000) {
-      pr_warn("invalid param");
-      return PC_INVALID;
+    if (tmp < 1 || tmp > 64) {
+      pr_warn("pool_min_nr must be 1..64\n");
+      return MP_INVALID;
     }
 
-    ctx.interval_us = tmp;
-    pr_info("param interval us %d\n", ctx.interval_us);
-  }
-
-  if (kp->arg == &ctx.consumer_type) {
-
-    if (tmp < 0 || tmp > 1) {
-      pr_warn("invalid param");
-      return PC_INVALID;
+    if (g_ctx.alloc_type == 1) {
+      pr_warn("cannot change pool while mempool active\n");
+      return MP_BUSY;
     }
 
-    ctx.consumer_type = tmp;
-    pr_info("param consumer type %d\n", ctx.consumer_type);
+    g_ctx.pool_min_nr = tmp;
+    pr_info("pool_min_nr=%u\n", tmp);
   }
-  return 0;
+
+  /* interval_ms: 100..60000 */
+  if (kp->arg == &g_ctx.interval_ms) {
+
+    if (tmp < 100 || tmp > 60000) {
+      pr_warn("interval_ms must be 100..60000\n");
+      return MP_INVALID;
+    }
+
+    g_ctx.interval_ms = tmp;
+
+    pr_info("interval_ms=%u\n", tmp);
+  }
+
+  return MP_OK;
 }
 
 /* ===================== OPS ===================== */
-
-static const struct kernel_param_ops run_ops = {
-    .set = param_set_run,
+/**/
+static const struct kernel_param_ops send_ops = {
+    .set = param_set_send,
 };
 
-static const struct kernel_param_ops result_ops = {
-    .get = result_get,
+static const struct kernel_param_ops flush_ops = {
+    .set = param_set_flush,
 };
 
 static const struct kernel_param_ops stats_ops = {
-    .get = stats_get,
+    .get = param_get_stats,
 };
 
-static const struct kernel_param_ops reset_ops = {
-    .set = reset_set,
+static const struct kernel_param_ops inbox_ops = {
+    .get = param_get_inbox,
 };
 
 static const struct kernel_param_ops uint_ops = {
@@ -179,12 +167,11 @@ static const struct kernel_param_ops uint_ops = {
 
 /* ===================== REGISTRATION ===================== */
 
-module_param_cb(run, &run_ops, NULL, 0200);
-module_param_cb(result, &result_ops, NULL, 0444);
+module_param_cb(send, &send_ops, NULL, 0200);
 module_param_cb(stats, &stats_ops, NULL, 0444);
-module_param_cb(reset, &reset_ops, NULL, 0200);
+module_param_cb(inbox, &inbox_ops, NULL, 0444);
+module_param_cb(flush, &flush_ops, NULL, 0200);
 
-module_param_cb(fifo_size, &uint_ops, &ctx.fifo_size, 0644);
-module_param_cb(num_events, &uint_ops, &ctx.num_events, 0644);
-module_param_cb(interval_us, &uint_ops, &ctx.interval_us, 0644);
-module_param_cb(consumer_type, &uint_ops, &ctx.consumer_type, 0644);
+module_param_cb(alloc_type, &uint_ops, &g_ctx.alloc_type, 0644);
+module_param_cb(pool_min_nr, &uint_ops, &g_ctx.pool_min_nr, 0644);
+module_param_cb(interval_ms, &uint_ops, &g_ctx.interval_ms, 0644);
